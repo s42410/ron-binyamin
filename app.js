@@ -5,6 +5,7 @@
   let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) {} // {momentId: {notes:[{t,text}], draws:[{t, shapes:[...]}]}}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (_) {} };
   const S = (id) => (store[id] ||= {notes: [], draws: []});
+  const hooks = {}, fire = (k) => (hooks[k] || []).forEach((f) => f());
   let cur = 0, tool = null, color = '#ff2a35', loop = false, auto = false, zoom = 1, pan = {x: 0, y: 0}, follow = false, spotOn = false, spotA = 0;
 
   const fmt = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; };
@@ -42,7 +43,7 @@
   $('list').addEventListener('click', (e) => { const b = e.target.closest('.mom'); if (b) { load(+b.dataset.i, true); if (innerWidth <= 1100) document.querySelector('.main').scrollIntoView({behavior: 'smooth'}); } });
 
   // ---------- speed / colors ----------
-  const speeds = [0.25, 0.5, 0.75, 1];
+  const speeds = [0.25, 0.5, 0.75, 1, 1.5];
   $('speed').innerHTML = speeds.map((s) => `<button class="btn${s === 1 ? ' on' : ''}" data-s="${s}">×${s}</button>`).join('');
   $('speed').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b) return; setSpeed(+b.dataset.s); });
   const setSpeed = (s) => { vid.playbackRate = s; vid.defaultPlaybackRate = s; [...$('speed').children].forEach((x) => x.classList.toggle('on', +x.dataset.s === s)); toast(`מהירות ×${s}`); };
@@ -67,9 +68,10 @@
   // ---------- title card when a moment opens ----------
   let cardTimer = null;
   function showCard(m, then) {
-    const g = gameOf(m);
+    const g = gameOf(m), pc = ((window.RONSTOPS || {})[m.id] || []).find((q) => q.img);
+    $('c2bg').src = pc ? pc.img : ''; $('c2cut').src = pc ? pc.cut : ''; $('card2').classList.toggle('pic', !!pc);
     $('c2g').textContent = m.clock0 == null ? g.sub : `${g.title} · ${g.sub}`;
-    $('c2m').textContent = m.clock0 == null ? 'מכבי ת״א' : fmt(m.clock0);
+    $('c2m').textContent = m.clock0 == null ? '' : fmt(m.clock0);
     $('c2t').textContent = m.title;
     $('c2n').innerHTML = (g.general || []).map((x) => `<span>${x}</span>`).join('');
     $('card2').classList.add('show');
@@ -89,7 +91,7 @@
     cur = (i + D.moments.length) % D.moments.length;
     const m = D.moments[cur], g = gameOf(m);
     document.querySelectorAll('.mom').forEach((b) => b.classList.toggle('on', +b.dataset.i === cur));
-    document.querySelector('.mom.on')?.scrollIntoView({block: 'nearest'});
+    if (innerWidth > 1100) document.querySelector('.mom.on')?.scrollIntoView({block: 'nearest'});
     $('gtitle').textContent = g.title + (m.clock0 != null ? ` · דקה ${fmt(m.clock0)}` : '');
     $('mtitle').textContent = m.title;
     $('cnt').textContent = `${cur + 1}/${D.moments.length}`;
@@ -108,6 +110,7 @@
     $('follow').disabled = $('spot').disabled = !(POS[m.id] && POS[m.id].length);
     if (spotOn && $('spot').disabled) { spotOn = false; $('spot').classList.remove('on'); }
     vid.addEventListener('loadedmetadata', () => { drawEvents(); ensureSeekable(m); }, {once: true});
+    fire('load');
     if (autoplay) showCard(m, () => { if (D.moments[cur] === m) vid.play(); });
     redraw();
   }
@@ -147,7 +150,7 @@
   scrub.addEventListener('pointerdown', (e) => { dragging = true; try{scrub.setPointerCapture(e.pointerId)}catch(_){} const ev = e.target.closest('.ev'); seek(ev ? +ev.dataset.t : posToT(e.clientX), false); });
   scrub.addEventListener('pointermove', (e) => { if (dragging) seek(posToT(e.clientX), false); });
   scrub.addEventListener('pointerup', () => (dragging = false));
-  function seek(t, play) { vid.currentTime = Math.max(0, Math.min(t, (vid.duration || 0) - 0.03)); if (play) vid.play(); }
+  function seek(t, play) { vid.currentTime = Math.max(0, Math.min(t, (vid.duration || 0) - 0.03)); if (play) vid.play().catch(() => {}); }
   function skip(s) {
     hideCard();
     const d = vid.duration || 0, t = Math.max(0, Math.min(vid.currentTime + s, d - 0.05));
@@ -163,6 +166,7 @@
   vid.addEventListener('click', () => { if (justPanned) { justPanned = false; return; } if (!tool) toggle(); });
   vid.addEventListener('play', () => { playIcon(); redraw(); });
   vid.addEventListener('pause', () => { playIcon(); redraw(); });
+  vid.addEventListener('loadedmetadata', () => playIcon());
   vid.addEventListener('ended', () => { if (loop) { vid.currentTime = 0; vid.play(); } else if (auto && cur < D.moments.length - 1) load(cur + 1, true); });
   vid.addEventListener('seeked', redraw);
   document.querySelectorAll('[data-skip]').forEach((b) => (b.onclick = () => skip(+b.dataset.skip)));
@@ -390,6 +394,8 @@
     else if ('1234'.includes(k) && k.length === 1) setSpeed(speeds[+k - 1]);
   });
 
+  // what plus.js needs
+  window.APP = {vid, load, seek, hideCard: () => { hideCard.then = null; hideCard(); }, toast, normal: () => window.APP.calm(), calm: () => { if (tool) setTool(null); if (follow) setFollow(false, true); if (spotOn) setSpot(false, true); resetZoom(); }, setSpeed, clockAt, moment: () => D.moments[cur], index: () => cur, auto: () => auto && cur < D.moments.length - 1, intro: introOpen, on: (k, f) => (hooks[k] ||= []).push(f)};
   load(0, false);
   requestAnimationFrame(tick);
 })();

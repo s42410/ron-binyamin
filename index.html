@@ -390,6 +390,7 @@ body.wide .side,body.wide .notes{display:none}
   .hud .zoomtag,.followtag{font-size:15px}
 }
 </style>
+<link rel="stylesheet" href="plus.css">
 </head>
 <body>
 <!-- opening screen -->
@@ -421,7 +422,7 @@ body.wide .side,body.wide .notes{display:none}
         <div class="scan"></div>
         <i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>
         <img class="crest" src="media/LOGO.png" alt="">
-        <div class="idtag">ID 10 · ANALYSIS</div>
+        
       </div>
       <h1 id="pname"></h1>
       <div class="team" id="pteam"></div>
@@ -435,7 +436,7 @@ body.wide .side,body.wide .notes{display:none}
   <main class="main">
     <div class="top">
       <button class="home" id="home" title="חזרה למסך הפתיחה"><img src="media/LOGO.png" alt=""></button>
-      <div><div class="game" id="gtitle"></div><h2 id="mtitle"></h2></div>
+      <div class="ttl"><div class="game" id="gtitle"></div><h2 id="mtitle"></h2></div>
       <div class="nav">
         <button class="btn" id="prev" title="הרגע הקודם (↑ / PageUp)">‹ <span>הקודם</span></button>
         <span class="cnt" id="cnt"></span>
@@ -450,12 +451,25 @@ body.wide .side,body.wide .notes{display:none}
           <canvas id="cv"></canvas>
         </div>
         <div class="hud"><i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i><div class="zoomtag" id="zoomtag"></div><div class="followtag">עוקב אחרי רון</div></div>
-        <div class="card2" id="card2"><div class="in"><div class="g" id="c2g"></div><div class="mn" id="c2m"></div><div class="tl" id="c2t"></div><div class="gn" id="c2n"></div></div></div>
+        <div id="board"><div id="bcam"><img id="bimg" alt="" hidden><canvas id="bu" width="1920" height="1080"></canvas><img id="bcut" alt="" hidden><canvas id="bo" width="1920" height="1080"></canvas></div>
+          <div id="btag"><div>מנתחים</div><div id="bver"></div><div id="bstp"></div><div id="bmin"></div></div>
+          <div id="bcap"><b></b><span></span><i></i></div>
+          <div id="bgo"><button id="bback" title="העצירה הקודמת (→)">אחורה</button><span><kbd>רווח</kbd> להמשיך</span></div>
+          <canvas id="bfx" width="1920" height="1080"></canvas></div>
+        <div class="card2" id="card2"><img class="cbg" id="c2bg" alt=""><img class="ccut" id="c2cut" alt=""><div class="in"><div class="g" id="c2g"></div><div class="mn" id="c2m"></div><div class="tl" id="c2t"></div><div class="gn" id="c2n"></div></div></div>
         <div class="toast" id="toast"></div>
       </div>
     </div>
     <div class="bar">
-      <div class="scrub" id="scrub"><div class="track"></div><div class="fill" id="fill"></div><div id="evs"></div><div class="head" id="head"></div></div>
+      <div class="scrub" id="scrub"><div class="track"></div><div class="fill" id="fill"></div><div id="evs"></div><div id="anas"></div><div id="stip"></div><div class="head" id="head"></div></div>
+      <div class="modes">
+        <button class="mode" id="ana" title="ניתוח עם עצירות וסימונים (X)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4"/></svg>ניתוח</button>
+        <button class="mode w" id="watch" title="לראות את כל הקטע מההתחלה, בלי עצירות"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>לראות ברצף</button>
+        <button class="mode w" id="learnb" title="מה לומדים מכל הרגעים (G)">מה לומדים</button>
+        <button class="btn lbl mm" id="loop" title="לחזור על הקטע שוב ושוב">⟲ לולאה</button>
+        <button class="btn lbl mm" id="auto" title="בסוף קטע לעבור לבא בתור (כמו מצגת)">⏭ רצף</button>
+        <button class="mode w" id="music" title="מוזיקת רקע (M)"><svg viewBox="0 0 24 24"><path d="M9 18.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.6" cy="18.5" r="2.7"/><circle cx="16.6" cy="15.5" r="2.7"/></svg>מוזיקה</button>
+      </div>
       <div class="ctrl row1">
         <button class="btn skip" data-skip="-10" title="10 שניות אחורה (Shift + ←)">«10</button>
         <button class="btn skip" data-skip="-5" title="5 שניות אחורה (←)">‹5</button>
@@ -467,8 +481,6 @@ body.wide .side,body.wide .notes{display:none}
         <span class="sep"></span>
         <span class="speed" id="speed" title="מהירות (מקשים 1–4)"></span>
         <span class="sep"></span>
-        <button class="btn lbl" id="loop" title="לחזור על הקטע שוב ושוב">⟲ לולאה</button>
-        <button class="btn lbl" id="auto" title="בסוף קטע לעבור לבא בתור (כמו מצגת)">⏭ רצף</button>
         <span class="time" id="time">0:00 / 0:00</span>
       </div>
       <div class="ctrl row2">
@@ -505,6 +517,7 @@ body.wide .side,body.wide .notes{display:none}
   <aside class="notes">
     <div class="scroll">
       <div class="box general" id="genbox" hidden><h4 id="genh"></h4><ul id="gen"></ul></div>
+      <div class="box ana" id="anabox"><h4>עצירות הניתוח <small>לחיצה פותחת</small></h4><div id="anarows"></div></div>
       <div class="box coach" id="coachbox"><h4><i class="dot" style="background:#ffcf33"></i>מה המאמן כתב</h4><p id="coach"></p></div>
       <div class="box sys"><h4><i class="dot" style="background:var(--red)"></i>מה המערכת סימנה · לחיצה קופצת לרגע</h4><div id="sys"></div></div>
       <div class="box mine"><h4><i class="dot" style="background:#5fd0ff"></i>ההערות שלי לרגע הזה</h4>
@@ -518,9 +531,11 @@ body.wide .side,body.wide .notes{display:none}
         <b>רק "רון" בלי טבעת</b> – יריב עומד מולו, אז הטבעת נעלמת כדי לא לסמן יריב.<br>
         <b>פסים על הציר</b> – לבן: מה המערכת סימנה · צהוב: ההערות שלך · כחול: ציורים שלך.</div></div>
     </div>
+    <img class="coachlogo" src="media/coach_logo.png" alt="Steve Rabaev Coach">
     <button class="keysbtn" id="helpb2">⌨ קיצורי מקשים ומקרא</button>
   </aside>
 </div>
+<div id="learn" hidden><div class="lb"><header><img src="media/LOGO.png" alt=""><h2>מה לומדים</h2><button class="lx" title="סגור (Esc)">סגור</button></header><div class="lr"></div></div></div>
 <div class="help" id="help" hidden>
   <div class="hbox">
     <button class="btn hclose" id="hclose" title="סגור (Esc)">✕</button>
@@ -536,13 +551,19 @@ body.wide .side,body.wide .notes{display:none}
       <div><h4>ציור ותצוגה</h4>
         <p><kbd>A</kbd> חץ · <kbd>C</kbd> עיגול · <kbd>D</kbd> קו</p><p><kbd>L</kbd> זרקור על אזור</p><p><kbd>⌘</kbd>+<kbd>Z</kbd> בטל ציור</p><p><kbd>W</kbd> רחב · <kbd>F</kbd> מסך מלא</p><p><kbd>Esc</kbd> / <kbd>N</kbd> חזרה לרגיל</p></div>
     </div>
-    <div class="hnote"><b>טבעת אדומה + "רון"</b> – רון מתחילת המהלך שלו עד שהוא יוצא ממנו. <b>רק "רון" בלי טבעת</b> – יריב עומד מולו.
-      <b>פסים על הציר:</b> לבן – מה המערכת סימנה · צהוב – ההערות שלך · כחול – ציורים. ציור נשמר לרגע ולזמן, ומופיע כשעוצרים שם.</div>
+    <div class="hnote"><b>ניתוח:</b> <kbd>X</kbd> להתחיל או לסיים · <kbd>רווח</kbd> לעצירה הבאה · <kbd>→</kbd> לעצירה הקודמת · <kbd>G</kbd> מה לומדים · <kbd>M</kbd> מוזיקה · <kbd>5</kbd> מהירות ×1.5<br><b>טבעת אדומה + "רון"</b> – רון מתחילת המהלך שלו עד שהוא יוצא ממנו. <b>רק "רון" בלי טבעת</b> – יריב עומד מולו.
+      <b>פסים על הציר:</b> לבן – מה המערכת סימנה · ריבוע צהוב – עצירת ניתוח · קו צהוב – ההערות שלך · כחול – ציורים. ציור נשמר לרגע ולזמן, ומופיע כשעוצרים שם.</div>
   </div>
 </div>
 <script src="data.js"></script>
 <script src="ronpos.js"></script>
 <script src="intro.js"></script>
+<script src="stops.js"></script>
+<script src="music.js"></script>
+<script src="sim.js"></script>
+<script src="marks.js"></script>
+<script src="fx.js"></script>
 <script src="app.js"></script>
+<script src="plus.js"></script>
 </body>
 </html>
