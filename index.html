@@ -390,8 +390,8 @@ body.wide .side,body.wide .notes{display:none}
   .hud .zoomtag,.followtag{font-size:15px}
 }
 </style>
-<link rel="stylesheet" href="plus.css?v=31">
-<link rel="stylesheet" href="home.css?v=31"></head>
+<link rel="stylesheet" href="plus.css?v=34">
+<link rel="stylesheet" href="home.css?v=34"></head>
 <body>
 <!-- opening screen -->
 <div class="intro" id="intro">
@@ -457,6 +457,7 @@ body.wide .side,body.wide .notes{display:none}
           <div id="bcap"><b></b><span></span><i></i></div>
           <div id="bgo"><button id="bback" title="העצירה הקודמת (→)">אחורה</button><span><kbd>רווח</kbd> להמשיך</span></div></div>
         <div id="slowtag" hidden>הילוך איטי</div>
+        <button id="peek" hidden>חזרה לניתוח</button>
         <div id="endb" hidden><button id="endgo"></button><button id="endre"></button></div>
         <div class="toast" id="toast"></div>
       </div>
@@ -489,6 +490,7 @@ body.wide .side,body.wide .notes{display:none}
         <div class="grp"><span class="cap">רון</span>
           <button class="btn lbl" id="ring" title="סימון שזז עם רון (O)">⦿ סימון</button>
           <button class="btn lbl" id="follow" title="זום שננעל על רון ועוקב אחריו (R)">◎ עקוב</button>
+          <button class="btn lbl" id="near" title="מצלמה קרובה: מתקרבת לבד למהלך, ורון תמיד בתמונה (E)">⊕ קרוב</button>
           <button class="btn lbl" id="spot" title="מחשיך את כל השאר ומאיר את רון (S)">◉ זרקור</button>
         </div>
         <div class="grp"><span class="cap">זום</span>
@@ -550,7 +552,7 @@ body.wide .side,body.wide .notes{display:none}
       <div><h4>רגעים</h4>
         <p><kbd>↑</kbd> <kbd>↓</kbd> רגע קודם / הבא</p><p><kbd>PageUp</kbd> <kbd>PageDown</kbd> שלט מצגת</p><p><kbd>H</kbd> חזרה למסך הפתיחה</p></div>
       <div><h4>רון וזום</h4>
-        <p><kbd>R</kbd> עקוב אחרי רון · <kbd>O</kbd> סימון</p><p><kbd>S</kbd> זרקור על רון</p><p><kbd>Z</kbd> זום בלחיצה</p><p><kbd>+</kbd> <kbd>−</kbd> זום · <kbd>0</kbd> בלי זום</p><p>גלגלת העכבר = זום, גרירה = הזזה</p></div>
+        <p><kbd>R</kbd> עקוב אחרי רון · <kbd>O</kbd> סימון</p><p><kbd>S</kbd> זרקור על רון · <kbd>E</kbd> קרוב</p><p><kbd>Z</kbd> זום בלחיצה</p><p><kbd>+</kbd> <kbd>−</kbd> זום · <kbd>0</kbd> בלי זום</p><p>גלגלת העכבר = זום, גרירה = הזזה</p></div>
       <div><h4>ציור ותצוגה</h4>
         <p><kbd>A</kbd> חץ · <kbd>C</kbd> עיגול · <kbd>D</kbd> קו</p><p><kbd>L</kbd> זרקור על אזור</p><p><kbd>⌘</kbd>+<kbd>Z</kbd> בטל ציור</p><p><kbd>W</kbd> רחב · <kbd>F</kbd> מסך מלא</p><p><kbd>Esc</kbd> / <kbd>N</kbd> חזרה לרגיל</p></div>
     </div>
@@ -558,13 +560,13 @@ body.wide .side,body.wide .notes{display:none}
       <b>פסים על הציר:</b> לבן – מה המערכת סימנה · ריבוע צהוב – עצירת ניתוח · קו צהוב – ההערות שלך · כחול – ציורים. ציור נשמר לרגע ולזמן, ומופיע כשעוצרים שם.</div>
   </div>
 </div>
-<script src="data.js?v=31"></script>
-<script src="ronpos.js?v=31"></script>
-<script src="intro.js?v=31"></script>
-<script src="stops.js?v=31"></script>
-<script src="music.js?v=31"></script>
-<script src="marks.js?v=31"></script>
-<script src="app.js?v=31"></script>
-<script src="plus.js?v=31"></script>
+<script src="data.js?v=34"></script>
+<script src="ronpos.js?v=34"></script>
+<script src="intro.js?v=34"></script>
+<script src="stops.js?v=34"></script>
+<script src="music.js?v=34"></script>
+<script src="marks.js?v=34"></script>
+<script src="app.js?v=34"></script>
+<script src="plus.js?v=34"></script>
 </body>
 </html>

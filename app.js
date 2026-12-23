@@ -7,7 +7,8 @@
   const S = (id) => (store[id] ||= {notes: [], draws: []});
   if (store.r_m9 && !store.v2) { ['notes', 'draws'].forEach((k) => (store.r_m9[k] || []).forEach((n) => (n.t += 9.7))); store.v2 = 1; save(); }  // that clip now starts 9.7 seconds earlier
   const hooks = {}, fire = (k) => (hooks[k] || []).forEach((f) => f());
-  let cur = 0, tool = null, color = '#ff2a35', loop = false, auto = false, zoom = 1, pan = {x: 0, y: 0}, follow = false, followK = 2.4, spotOn = false, spotA = 0, ringOn = store.ring !== 0, opp = null;
+  let cur = 0, tool = null, color = '#ff2a35', loop = false, auto = false, zoom = 1, pan = {x: 0, y: 0}, follow = false, followK = 2.4, spotOn = false, spotA = 0, ringOn = store.ring !== 0, opp = null, near = store.near !== 0, hand = false, chasing = false, fz = 2.4;
+  const CAM = window.RONCAM || {};
 
   const fmt = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; };
   const fmt1 = (s) => { const m = Math.floor(s / 60), r = (s % 60); return `${m}:${r.toFixed(1).padStart(4, '0')}`; };
@@ -80,7 +81,7 @@
     const rate = vid.playbackRate;
     vid.pause();
     vid.src = blobs[m.id] || m.src; vid.playbackRate = rate; vid.defaultPlaybackRate = rate;
-    setFollow(false, true); resetZoom();
+    setFollow(false, true); hand = false; resetZoom();
     $('genbox').hidden = !g.general;
     if (g.general) { $('genh').textContent = `הערות כלליות · ${g.title}`; $('gen').innerHTML = g.general.map((x) => `<li>${x}</li>`).join(''); }
     $('coach').textContent = m.coach || 'אין הערה נוספת לקטע הזה – אפשר לכתוב למטה.';
@@ -161,7 +162,7 @@
   $('spot').onclick = () => setSpot(!spotOn);
   function setSpot(on, quiet) {
     if (on && !(POS[D.moments[cur].id] || []).length) return;
-    spotOn = on; $('spot').classList.toggle('on', on); if (!quiet) toast(on ? 'זרקור על רון' : 'זרקור כבוי – חזרה לרגיל'); redraw();
+    spotOn = on; $('spot').classList.toggle('on', on); if (!quiet) toast(!on ? 'זרקור כבוי – חזרה לרגיל' : ronAt(vid.currentTime || 0) ? 'זרקור על רון' : GONE); redraw();
   }
   // back to normal: no zoom, no follow, no spotlight, no tool, speed ×1 (drawings and notes stay saved)
   function normal() {
@@ -170,11 +171,11 @@
     if (follow) setFollow(false, true);
     if (spotOn) setSpot(false, true);
     if (vid.playbackRate !== 1) setSpeed(1);
-    smoothReset();
+    hand = false; if (!nearOn()) smoothReset();
     toast('חזרה לרגיל');
   }
   $('normal').onclick = normal;
-  const isDirty = () => zoom > 1.01 || follow || spotOn || !!tool || vid.playbackRate !== 1;
+  const isDirty = () => (zoom > 1.01 && !nearOn()) || hand || follow || spotOn || !!tool || vid.playbackRate !== 1;
   const help = (on) => { $('help').hidden = !on; if (on) vid.pause(); };
   $('helpb').onclick = () => help(true); $('helpb2').onclick = () => help(true); $('hclose').onclick = () => help(false);
   $('help').addEventListener('click', (e) => { if (e.target.id === 'help') help(false); });
@@ -190,7 +191,7 @@
     $('clock').textContent = m.clock0 == null ? fmt(t) : fmt(m.clock0 + t);
     let now = -1; m.system.forEach((s, k) => { if (t >= s.t - 0.2) now = k; });
     document.querySelectorAll('#sys .row').forEach((r) => r.classList.toggle('now', +r.dataset.k === now));
-    if (follow) followStep(t);
+    if (follow) followStep(t); else if (nearOn()) nearStep(t);
     if (spotOn || spotA > 0.001 || ringOn || opp) redraw();
     $('normal').classList.toggle('dirty', isDirty());
     requestAnimationFrame(tick);
@@ -201,11 +202,11 @@
   function applyZoom() {
     pan.x = Math.min(0, Math.max(SW() * (1 - zoom), pan.x)); pan.y = Math.min(0, Math.max(SH() * (1 - zoom), pan.y));
     inner.style.transform = `translate(${pan.x}px,${pan.y}px) scale(${zoom})`;
-    $('zoomtag').style.display = zoom > 1.01 ? 'block' : 'none'; $('zoomtag').textContent = `×${zoom.toFixed(1)}`;
+    $('zoomtag').style.display = zoom > 1.01 && !nearOn() ? 'block' : 'none'; $('zoomtag').textContent = `×${zoom.toFixed(1)}`;
   }
   function zoomAt(f, cx, cy) {
     cx ??= SW() / 2; cy ??= SH() / 2;
-    const nz = Math.min(5, Math.max(1, zoom * f));
+    hand = true; const nz = Math.min(5, Math.max(1, zoom * f)); if (follow) fz = nz;
     pan.x = cx - ((cx - pan.x) * nz) / zoom; pan.y = cy - ((cy - pan.y) * nz) / zoom; zoom = nz; applyZoom();
   }
   const resetZoom = () => { zoom = 1; pan = {x: 0, y: 0}; applyZoom(); };
@@ -215,16 +216,16 @@
     clearTimeout(smoothReset.h); smoothReset.h = setTimeout(() => (inner.style.transition = ''), 400);
   }
   $('zin').onclick = () => zoomAt(1.25); $('zout').onclick = () => zoomAt(0.8);
-  $('zreset').onclick = () => { setFollow(false, true); smoothReset(); };
+  $('zreset').onclick = () => { setFollow(false, true); hand = true; smoothReset(); };
   const local = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.12 : 0.89, ...local(e)); }, {passive: false});
-  stage.addEventListener('dblclick', () => { setFollow(false, true); smoothReset(); });
+  stage.addEventListener('dblclick', () => { setFollow(false, true); hand = true; smoothReset(); });
   let panning = null;
   stage.addEventListener('pointerdown', (e) => { if (tool || zoom <= 1 || false) return; panning = {x: e.clientX - pan.x, y: e.clientY - pan.y, sx: e.clientX, sy: e.clientY}; });
   window.addEventListener('pointermove', (e) => {
     if (!panning) return;
     if (Math.hypot(e.clientX - panning.sx, e.clientY - panning.sy) < 4) return;
-    if (follow) setFollow(false, true);
+    if (follow) setFollow(false, true); hand = true;
     pan.x = e.clientX - panning.x; pan.y = e.clientY - panning.y; justPanned = true; applyZoom();
   });
   window.addEventListener('pointerup', () => { panning = null; setTimeout(() => (justPanned = false), 0); });
@@ -241,7 +242,7 @@
     return [best[1], best[2], best[3]];
   }
   function followStep(t) {
-    const r = ronAt(t); if (!r) return;
+    const r = ronAt(t), want = r ? fz : 1; if (Math.abs(zoom - want) > .01) { const z = zoom + (want - zoom) * .08, c = SW() / 2, e = SH() / 2; pan.x = c - ((c - pan.x) * z) / zoom; pan.y = e - ((e - pan.y) * z) / zoom; zoom = z; applyZoom(); } if (!r) return;  // Ron is out of the picture: back to the whole picture until he returns
     const b = vbox(), px = b.x + r[0] * b.w, py = b.y + r[1] * b.h;
     const tx = SW() / 2 - px * zoom, ty = SH() / 2 - py * zoom, k = vid.paused ? 0.35 : 0.14;
     pan.x += (tx - pan.x) * k; pan.y += (ty - pan.y) * k; applyZoom();
@@ -250,14 +251,19 @@
     if (on && !(POS[D.moments[cur].id] || []).length) return;
     follow = on; $('follow').classList.toggle('on', on); stage.classList.toggle('following', on);
     if (on) {
-      if (zoom < followK - .2) { zoom = followK; }
+      fz = followK; zoom = fz; if (!quiet) toast(ronAt(vid.currentTime || 0) ? 'עוקב אחרי רון' : GONE);
       const r = ronAt(vid.currentTime || 0);
-      if (!r) { const a = POS[D.moments[cur].id]; if (!quiet) toast('רון מסומן ב-' + fmt1(a[0][0]) + '–' + fmt1(a.at(-1)[0]) + ' – הזום יתפוס אותו שם'); }
-      else { const b = vbox(); pan.x = SW() / 2 - (b.x + r[0] * b.w) * zoom; pan.y = SH() / 2 - (b.y + r[1] * b.h) * zoom; }
+      if (!r) { zoom = 1; pan = {x: 0, y: 0}; } else { const b = vbox(); pan.x = SW() / 2 - (b.x + r[0] * b.w) * zoom; pan.y = SH() / 2 - (b.y + r[1] * b.h) * zoom; }
       applyZoom();
     } else if (!quiet) toast('הפסקתי לעקוב');
   }
-  const toggleFollow = () => { if (follow) { setFollow(false, true); smoothReset(); toast('הפסקתי לעקוב – חזרה לרגיל'); } else setFollow(true); };
+  // the smart camera: a little closer to the play, with Ron always inside. any zoom by hand takes over until the next clip or until it is pressed again
+  const GONE = 'רון לא בתמונה עכשיו – כשיחזור זה יתפוס אותו', nearOn = () => near && !hand && !follow && tool !== 'zoom' && !!(CAM[D.moments[cur].id] || []).length;
+  function nearStep(t) { const a = CAM[D.moments[cur].id], f = Math.max(0, Math.min(a.length - 1, t * 5)), i = Math.floor(f), p = a[i], q = a[Math.min(a.length - 1, i + 1)], [x, y, k] = p.map((v, j) => v + (q[j] - v) * (f - i)), b = vbox(); zoom = k; pan.x = SW() / 2 - (b.x + x / 100 * b.w) * k; pan.y = SH() / 2 - (b.y + y / 100 * b.h) * k; applyZoom(); }
+  const glide = () => { inner.style.transition = 'transform .4s cubic-bezier(.23,1,.32,1)'; clearTimeout(smoothReset.h); smoothReset.h = setTimeout(() => (inner.style.transition = ''), 420); };
+  function setNear(on) { near = on; hand = false; store.near = on ? 1 : 0; save(); if (follow) setFollow(false, true); $('near').classList.toggle('on', on); glide(); if (!on) resetZoom(); toast(on ? 'מצלמה קרובה' : 'כל המגרש'); }
+  $('near').onclick = () => setNear(!(near && !hand && !follow)); $('near').classList.toggle('on', near);
+  const toggleFollow = () => { if (follow) { setFollow(false, true); hand = false; smoothReset(); toast('הפסקתי לעקוב – חזרה לרגיל'); } else setFollow(true); };
   $('follow').onclick = toggleFollow;
 
   // ---------- tools: draw (pen/arrow/circle) and click-to-zoom ----------
@@ -372,6 +378,7 @@
     else if (k === 'z' || k === 'Z' || k === 'ז') setTool('zoom');
     else if (k === 'r' || k === 'R' || k === 'ר') toggleFollow();
     else if (k === 'o' || k === 'O' || k === 'ם') setRing(!ringOn);
+    else if (k === 'e' || k === 'E' || k === 'ק') $('near').click();
     else if (k === 'w' || k === 'W' || k === '\'') $('wide').click();
     else if (k === 'f' || k === 'F' || k === 'כ') $('full').click();
     else if (k === '+' || k === '=') zoomAt(1.25);
@@ -385,7 +392,7 @@
   });
 
   // what plus.js needs
-  window.APP = {vid, load, seek, hideCard, chase: (k) => { if (k) { followK = k; if (!follow) { setFollow(true, true); inner.style.transition = 'transform .4s cubic-bezier(.23,1,.32,1)'; setTimeout(() => (inner.style.transition = ''), 420); } } else { followK = 2.4; if (follow) { setFollow(false, true); smoothReset(); } } }, foe: (a) => { opp = a; redraw(); }, last: () => cur >= D.moments.length - 1, toast, normal: () => window.APP.calm(), calm: () => { if (tool) setTool(null); if (follow) setFollow(false, true); if (spotOn) setSpot(false, true); resetZoom(); }, setSpeed, clockAt, moment: () => D.moments[cur], index: () => cur, auto: () => auto && cur < D.moments.length - 1, intro: introOpen, on: (k, f) => (hooks[k] ||= []).push(f)};
+  window.APP = {vid, load, seek, hideCard, tools: () => ({follow: follow && !chasing, spot: spotOn}), use: (o) => { if (o.follow && !follow) setFollow(true, true); if (o.spot && !spotOn) setSpot(true, true); }, ringOn: () => ringOn, nearOn: () => near, chase: (k) => { chasing = !!k; if (k) { followK = fz = k; if (!follow) { setFollow(true, true); inner.style.transition = 'transform .4s cubic-bezier(.23,1,.32,1)'; setTimeout(() => (inner.style.transition = ''), 420); } } else { followK = 2.4; if (follow) { setFollow(false, true); smoothReset(); } } }, foe: (a) => { opp = a; redraw(); }, last: () => cur >= D.moments.length - 1, toast, normal: () => window.APP.calm(), calm: () => { if (tool) setTool(null); if (follow) setFollow(false, true); if (spotOn) setSpot(false, true); hand = false; resetZoom(); }, setSpeed, clockAt, moment: () => D.moments[cur], index: () => cur, auto: () => auto && cur < D.moments.length - 1, intro: introOpen, on: (k, f) => (hooks[k] ||= []).push(f)};
   load(0, false);
   requestAnimationFrame(tick);
 })();
