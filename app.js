@@ -323,9 +323,10 @@
   $('ring').onclick = () => setRing(!ringOn);
   function setRing(on) { ringOn = on; store.ring = on ? 1 : 0; save(); $('ring').classList.toggle('on', on); toast(on ? 'סימון על רון' : 'בלי סימון'); redraw(); }
   $('ring').classList.toggle('on', ringOn);
+  if (window.ResizeObserver) new ResizeObserver(() => redraw()).observe(cv);
   function redraw() {
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const cw = Math.round(W * dpr), ch = Math.round(H * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } // the height too: a change of height alone used to push the marks onto the grass
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     const b = vbox(), P = (p) => [b.x + p.x * b.w, b.y + p.y * b.h], lw = Math.max(3, b.w / 260);
     const shapes = visible().flatMap((g) => g.shapes).concat(live ? [live] : []);
