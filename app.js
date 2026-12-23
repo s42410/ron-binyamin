@@ -5,8 +5,9 @@
   let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) {} // {momentId: {notes:[{t,text}], draws:[{t, shapes:[...]}]}}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (_) {} };
   const S = (id) => (store[id] ||= {notes: [], draws: []});
+  if (store.r_m9 && !store.v2) { ['notes', 'draws'].forEach((k) => (store.r_m9[k] || []).forEach((n) => (n.t += 9.7))); store.v2 = 1; save(); }  // that clip now starts 9.7 seconds earlier
   const hooks = {}, fire = (k) => (hooks[k] || []).forEach((f) => f());
-  let cur = 0, tool = null, color = '#ff2a35', loop = false, auto = false, zoom = 1, pan = {x: 0, y: 0}, follow = false, spotOn = false, spotA = 0;
+  let cur = 0, tool = null, color = '#ff2a35', loop = false, auto = false, zoom = 1, pan = {x: 0, y: 0}, follow = false, followK = 2.4, spotOn = false, spotA = 0, ringOn = store.ring !== 0, opp = null;
 
   const fmt = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; };
   const fmt1 = (s) => { const m = Math.floor(s / 60), r = (s % 60); return `${m}:${r.toFixed(1).padStart(4, '0')}`; };
@@ -17,7 +18,7 @@
   const games = new Set(D.moments.map((m) => m.game));
   const marked = D.moments.reduce((a, m) => a + m.system.length, 0);
   const introOpen = () => window.Intro && Intro.open();
-  if (window.Intro) Intro.onStart = () => load(0, true);
+  if (window.Intro) Intro.onStart = (i) => load(i || 0, true);
   $('home').onclick = () => { vid.pause(); Intro.show(true); };
 
   // ---------- player card ----------
@@ -32,7 +33,7 @@
   $('tagcloud').innerHTML = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t, n]) => `<span>${t}<i>${n}</i></span>`).join('');
 
   // ---------- moments list ----------
-  const minuteOf = (m) => (m.clock0 == null ? '▶' : fmt(m.clock0));
+  const minuteOf = (m) => (m.clock0 == null ? '▶' : m.clk || fmt(m.clock0));
   $('list').innerHTML = D.games.map((g) => {
     const ms = D.moments.map((m, i) => [m, i]).filter(([m]) => m.game === g.id);
     return `<h3><span>${g.title}</span><span>${g.sub}</span></h3>` +
@@ -65,26 +66,7 @@
     });
   }
 
-  // ---------- title card when a moment opens ----------
-  let cardTimer = null;
-  function showCard(m, then) {
-    const g = gameOf(m), pc = ((window.RONSTOPS || {})[m.id] || []).find((q) => q.img);
-    $('c2bg').src = pc ? pc.img : ''; $('c2cut').src = pc ? pc.cut : ''; $('card2').classList.toggle('pic', !!pc);
-    $('c2g').textContent = m.clock0 == null ? g.sub : `${g.title} · ${g.sub}`;
-    $('c2m').textContent = m.clock0 == null ? '' : fmt(m.clock0);
-    $('c2t').textContent = m.title;
-    $('c2n').innerHTML = (g.general || []).map((x) => `<span>${x}</span>`).join('');
-    $('card2').classList.add('show');
-    clearTimeout(cardTimer);
-    cardTimer = setTimeout(() => hideCard(then), g.general && m.clock0 == null ? 2600 : 1500);
-    hideCard.then = then;
-  }
-  function hideCard(then) {
-    if (!$('card2').classList.contains('show')) return;
-    clearTimeout(cardTimer); $('card2').classList.remove('show');
-    const f = then || hideCard.then; hideCard.then = null; if (f) f();
-  }
-  stage.addEventListener('pointerdown', () => hideCard(), true);
+  const hideCard = () => {};
 
   // ---------- load a moment ----------
   function load(i, autoplay) {
@@ -92,7 +74,7 @@
     const m = D.moments[cur], g = gameOf(m);
     document.querySelectorAll('.mom').forEach((b) => b.classList.toggle('on', +b.dataset.i === cur));
     if (innerWidth > 1100) document.querySelector('.mom.on')?.scrollIntoView({block: 'nearest'});
-    $('gtitle').textContent = g.title + (m.clock0 != null ? ` · דקה ${fmt(m.clock0)}` : '');
+    $('gtitle').textContent = g.title + (m.clock0 != null ? ` · דקה ${m.clk || fmt(m.clock0)}` : '');
     $('mtitle').textContent = m.title;
     $('cnt').textContent = `${cur + 1}/${D.moments.length}`;
     const rate = vid.playbackRate;
@@ -111,7 +93,7 @@
     if (spotOn && $('spot').disabled) { spotOn = false; $('spot').classList.remove('on'); }
     vid.addEventListener('loadedmetadata', () => { drawEvents(); ensureSeekable(m); }, {once: true});
     fire('load');
-    if (autoplay) showCard(m, () => { if (D.moments[cur] === m) vid.play(); });
+    if (autoplay) vid.play().catch(() => {});
     redraw();
   }
   const clockAt = (m, t) => (m.clock0 == null ? fmt1(t) : fmt(m.clock0 + t));
@@ -209,7 +191,7 @@
     let now = -1; m.system.forEach((s, k) => { if (t >= s.t - 0.2) now = k; });
     document.querySelectorAll('#sys .row').forEach((r) => r.classList.toggle('now', +r.dataset.k === now));
     if (follow) followStep(t);
-    if (spotOn || spotA > 0.001) redraw();
+    if (spotOn || spotA > 0.001 || ringOn || opp) redraw();
     $('normal').classList.toggle('dirty', isDirty());
     requestAnimationFrame(tick);
   }
@@ -238,7 +220,7 @@
   stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.12 : 0.89, ...local(e)); }, {passive: false});
   stage.addEventListener('dblclick', () => { setFollow(false, true); smoothReset(); });
   let panning = null;
-  stage.addEventListener('pointerdown', (e) => { if (tool || zoom <= 1 || e.target.closest('.card2')) return; panning = {x: e.clientX - pan.x, y: e.clientY - pan.y, sx: e.clientX, sy: e.clientY}; });
+  stage.addEventListener('pointerdown', (e) => { if (tool || zoom <= 1 || false) return; panning = {x: e.clientX - pan.x, y: e.clientY - pan.y, sx: e.clientX, sy: e.clientY}; });
   window.addEventListener('pointermove', (e) => {
     if (!panning) return;
     if (Math.hypot(e.clientX - panning.sx, e.clientY - panning.sy) < 4) return;
@@ -268,7 +250,7 @@
     if (on && !(POS[D.moments[cur].id] || []).length) return;
     follow = on; $('follow').classList.toggle('on', on); stage.classList.toggle('following', on);
     if (on) {
-      if (zoom < 2.2) { zoom = 2.4; }
+      if (zoom < followK - .2) { zoom = followK; }
       const r = ronAt(vid.currentTime || 0);
       if (!r) { const a = POS[D.moments[cur].id]; if (!quiet) toast('רון מסומן ב-' + fmt1(a[0][0]) + '–' + fmt1(a.at(-1)[0]) + ' – הזום יתפוס אותו שם'); }
       else { const b = vbox(); pan.x = SW() / 2 - (b.x + r[0] * b.w) * zoom; pan.y = SH() / 2 - (b.y + r[1] * b.h) * zoom; }
@@ -317,6 +299,12 @@
   cv.addEventListener('pointerup', () => { if (!live) return; const d = Math.hypot(live.pts[0].x - live.pts.at(-1).x, live.pts[0].y - live.pts.at(-1).y); if (d > 0.004) { frameNow().shapes.push(live); save(); drawEvents(); } live = null; redraw(); });
 
   let spotR = null;
+  // a light ring that travels with a player (Ron, and in the analysis also the player he marks)
+  const at = (a, t) => { if (!a) return null; let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m][0] < t) lo = m + 1; else hi = m; } const b = a[lo], p = a[Math.max(0, lo - 1)]; if (Math.min(Math.abs(b[0] - t), Math.abs(p[0] - t)) > .15) return null; const k = b === p || b[0] - p[0] > .3 ? 0 : Math.max(0, Math.min(1, (t - p[0]) / (b[0] - p[0]))); return [1, 2, 3].map((i) => p[i] + (b[i] - p[i]) * k); };
+  function rings(b) { const t = vid.currentTime || 0, now = performance.now(), r = ringOn && ronAt(t), o = opp && at(opp, t); if (!r && !o) return; const d = window.devicePixelRatio || 1; ctx.save(); ctx.setTransform(d * b.w / 1920, 0, 0, d * b.h / 1080, d * b.x, d * b.y); if (o) MARKS.follow(ctx, o, 'opp', .95, now, true); if (r) MARKS.follow(ctx, [r[0] * 100, (r[1] + r[2] / 2) * 100, r[2] * 100], 'ball', .95, now); ctx.restore(); }
+  $('ring').onclick = () => setRing(!ringOn);
+  function setRing(on) { ringOn = on; store.ring = on ? 1 : 0; save(); $('ring').classList.toggle('on', on); toast(on ? 'סימון על רון' : 'בלי סימון'); redraw(); }
+  $('ring').classList.toggle('on', ringOn);
   function redraw() {
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -341,6 +329,7 @@
       ctx.restore();
       for (const [x, y, rx, ry, a] of holes) { ctx.strokeStyle = `rgba(255,255,255,${0.35 * a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y, rx * 0.86, ry * 0.86, 0, 0, Math.PI * 2); ctx.stroke(); }
     }
+    if (vid.videoWidth) rings(b);
     for (const s of shapes) {
       if (s.k === 'spot') continue;
       ctx.strokeStyle = s.c; ctx.fillStyle = s.c; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -382,6 +371,7 @@
     else if (k === 'c' || k === 'C' || k === 'ב') setTool('circ');
     else if (k === 'z' || k === 'Z' || k === 'ז') setTool('zoom');
     else if (k === 'r' || k === 'R' || k === 'ר') toggleFollow();
+    else if (k === 'o' || k === 'O' || k === 'ם') setRing(!ringOn);
     else if (k === 'w' || k === 'W' || k === '\'') $('wide').click();
     else if (k === 'f' || k === 'F' || k === 'כ') $('full').click();
     else if (k === '+' || k === '=') zoomAt(1.25);
@@ -395,7 +385,7 @@
   });
 
   // what plus.js needs
-  window.APP = {vid, load, seek, hideCard: () => { hideCard.then = null; hideCard(); }, toast, normal: () => window.APP.calm(), calm: () => { if (tool) setTool(null); if (follow) setFollow(false, true); if (spotOn) setSpot(false, true); resetZoom(); }, setSpeed, clockAt, moment: () => D.moments[cur], index: () => cur, auto: () => auto && cur < D.moments.length - 1, intro: introOpen, on: (k, f) => (hooks[k] ||= []).push(f)};
+  window.APP = {vid, load, seek, hideCard, chase: (k) => { if (k) { followK = k; if (!follow) { setFollow(true, true); inner.style.transition = 'transform .4s cubic-bezier(.23,1,.32,1)'; setTimeout(() => (inner.style.transition = ''), 420); } } else { followK = 2.4; if (follow) { setFollow(false, true); smoothReset(); } } }, foe: (a) => { opp = a; redraw(); }, last: () => cur >= D.moments.length - 1, toast, normal: () => window.APP.calm(), calm: () => { if (tool) setTool(null); if (follow) setFollow(false, true); if (spotOn) setSpot(false, true); resetZoom(); }, setSpeed, clockAt, moment: () => D.moments[cur], index: () => cur, auto: () => auto && cur < D.moments.length - 1, intro: introOpen, on: (k, f) => (hooks[k] ||= []).push(f)};
   load(0, false);
   requestAnimationFrame(tick);
 })();

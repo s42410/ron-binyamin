@@ -390,8 +390,8 @@ body.wide .side,body.wide .notes{display:none}
   .hud .zoomtag,.followtag{font-size:15px}
 }
 </style>
-<link rel="stylesheet" href="plus.css">
-</head>
+<link rel="stylesheet" href="plus.css?v=30">
+<link rel="stylesheet" href="home.css?v=30"></head>
 <body>
 <!-- opening screen -->
 <div class="intro" id="intro">
@@ -402,10 +402,11 @@ body.wide .side,body.wide .notes{display:none}
   <div class="i-flash"></div>
   <div class="i-brand"><img src="media/LOGO.png" alt="הפועל באר שבע"><div><b>הפועל באר שבע</b><span>ילדים ג׳ · ניתוח שחקן</span></div></div>
   <div class="i-coach"><img src="media/coach_logo.png" alt="Steve Rabaev Coach"></div>
-  <div class="i-stage"><div class="i-ron" id="iron"><img src="media/ron_cut.png" alt="רון בנימין"><i class="bar"></i><i class="bar2"></i></div></div>
-  <div class="i-name"><h1 id="iname"></h1><div class="i-num">מספר <b>10</b></div></div>
+  <div class="i-stage"><div class="i-ron" id="iron"><img src="media/ron_cut.png" alt="רון בנימין"><canvas id="iholo" width="556" height="706"></canvas><i class="bar"></i><i class="bar2"></i></div></div>
+  <div class="i-name"><div class="i-kick" id="ikick"></div><h1 id="iname"></h1></div>
   <div class="i-cos" id="icos"></div>
-  <div class="i-go"><button class="i-start" id="start">התחל ניתוח<svg viewBox="0 0 24 24"><path d="M15.4 5.4 9 12l6.4 6.6-1.4 1.4L6.2 12 14 4z"/></svg></button><div class="i-hint">או ללחוץ <kbd>Enter</kbd></div></div>
+  <div class="i-go"><button class="i-start" id="start">התחל ניתוח<svg viewBox="0 0 24 24"><path d="M15.4 5.4 9 12l6.4 6.6-1.4 1.4L6.2 12 14 4z"/></svg></button><button class="i-learn" id="ilearn">מה לומדים</button></div>
+  <nav class="i-film" id="ifilm" aria-label="כל הרגעים"></nav>
   <div class="i-log" id="ilog"></div>
   <div class="i-tele" id="itele"></div>
   <div class="i-skip">לחיצה מדלגת על הפתיח</div>
@@ -454,9 +455,9 @@ body.wide .side,body.wide .notes{display:none}
         <div id="board"><div id="bcam"><img id="bimg" alt="" hidden><canvas id="bu" width="1920" height="1080"></canvas><img id="bcut" alt="" hidden><canvas id="bo" width="1920" height="1080"></canvas></div>
           <div id="btag"><div>מנתחים</div><div id="bver"></div><div id="bstp"></div><div id="bmin"></div></div>
           <div id="bcap"><b></b><span></span><i></i></div>
-          <div id="bgo"><button id="bback" title="העצירה הקודמת (→)">אחורה</button><span><kbd>רווח</kbd> להמשיך</span></div>
-          <canvas id="bfx" width="1920" height="1080"></canvas></div>
-        <div class="card2" id="card2"><img class="cbg" id="c2bg" alt=""><img class="ccut" id="c2cut" alt=""><div class="in"><div class="g" id="c2g"></div><div class="mn" id="c2m"></div><div class="tl" id="c2t"></div><div class="gn" id="c2n"></div></div></div>
+          <div id="bgo"><button id="bback" title="העצירה הקודמת (→)">אחורה</button><span><kbd>רווח</kbd> להמשיך</span></div></div>
+        <div id="slowtag" hidden>הילוך איטי</div>
+        <div id="endb" hidden><button id="endgo"></button><button id="endre"></button></div>
         <div class="toast" id="toast"></div>
       </div>
     </div>
@@ -486,6 +487,7 @@ body.wide .side,body.wide .notes{display:none}
       <div class="ctrl row2">
         <button class="btn lbl normal" id="normal" title="חזרה לרגיל: בלי זום, בלי זרקור, בלי כלי, מהירות ×1 (Esc / N)">↺ רגיל</button>
         <div class="grp"><span class="cap">רון</span>
+          <button class="btn lbl" id="ring" title="סימון שזז עם רון (O)">⦿ סימון</button>
           <button class="btn lbl" id="follow" title="זום שננעל על רון ועוקב אחריו (R)">◎ עקוב</button>
           <button class="btn lbl" id="spot" title="מחשיך את כל השאר ומאיר את רון (S)">◉ זרקור</button>
         </div>
@@ -527,8 +529,9 @@ body.wide .side,body.wide .notes{display:none}
       </div>
       <div class="box"><h4>תגיות</h4><div class="tags" id="tags"></div></div>
       <div class="box"><h4>מה רואים בווידאו</h4>
-        <div class="legend"><b>טבעת אדומה + "רון"</b> – רון, מתחילת המהלך שלו ועד שהוא יוצא ממנו.<br>
-        <b>רק "רון" בלי טבעת</b> – יריב עומד מולו, אז הטבעת נעלמת כדי לא לסמן יריב.<br>
+        <div class="legend"><b>סימון צהוב</b> – רון. אפשר לכבות בכפתור "סימון".<br>
+        <b>סימון אדום</b> – השחקן שרון שומר עליו (רק בניתוח).<br>
+        <b>דמות אור כחולה</b> – מה היה קורה אם. זה ציור, לא משהו שקרה.<br>
         <b>פסים על הציר</b> – לבן: מה המערכת סימנה · צהוב: ההערות שלך · כחול: ציורים שלך.</div></div>
     </div>
     <img class="coachlogo" src="media/coach_logo.png" alt="Steve Rabaev Coach">
@@ -547,23 +550,21 @@ body.wide .side,body.wide .notes{display:none}
       <div><h4>רגעים</h4>
         <p><kbd>↑</kbd> <kbd>↓</kbd> רגע קודם / הבא</p><p><kbd>PageUp</kbd> <kbd>PageDown</kbd> שלט מצגת</p><p><kbd>H</kbd> חזרה למסך הפתיחה</p></div>
       <div><h4>רון וזום</h4>
-        <p><kbd>R</kbd> עקוב אחרי רון</p><p><kbd>S</kbd> זרקור על רון</p><p><kbd>Z</kbd> זום בלחיצה</p><p><kbd>+</kbd> <kbd>−</kbd> זום · <kbd>0</kbd> בלי זום</p><p>גלגלת העכבר = זום, גרירה = הזזה</p></div>
+        <p><kbd>R</kbd> עקוב אחרי רון · <kbd>O</kbd> סימון</p><p><kbd>S</kbd> זרקור על רון</p><p><kbd>Z</kbd> זום בלחיצה</p><p><kbd>+</kbd> <kbd>−</kbd> זום · <kbd>0</kbd> בלי זום</p><p>גלגלת העכבר = זום, גרירה = הזזה</p></div>
       <div><h4>ציור ותצוגה</h4>
         <p><kbd>A</kbd> חץ · <kbd>C</kbd> עיגול · <kbd>D</kbd> קו</p><p><kbd>L</kbd> זרקור על אזור</p><p><kbd>⌘</kbd>+<kbd>Z</kbd> בטל ציור</p><p><kbd>W</kbd> רחב · <kbd>F</kbd> מסך מלא</p><p><kbd>Esc</kbd> / <kbd>N</kbd> חזרה לרגיל</p></div>
     </div>
-    <div class="hnote"><b>ניתוח:</b> <kbd>X</kbd> להתחיל או לסיים · <kbd>רווח</kbd> לעצירה הבאה · <kbd>→</kbd> לעצירה הקודמת · <kbd>G</kbd> מה לומדים · <kbd>M</kbd> מוזיקה · <kbd>5</kbd> מהירות ×1.5<br><b>טבעת אדומה + "רון"</b> – רון מתחילת המהלך שלו עד שהוא יוצא ממנו. <b>רק "רון" בלי טבעת</b> – יריב עומד מולו.
+    <div class="hnote"><b>ניתוח:</b> <kbd>X</kbd> להתחיל או לסיים · <kbd>רווח</kbd> לעצירה הבאה · <kbd>→</kbd> לעצירה הקודמת · <kbd>G</kbd> מה לומדים · <kbd>M</kbd> מוזיקה · <kbd>5</kbd> מהירות ×1.5<br><b>סימון צהוב</b> – רון. <b>דמות אור כחולה</b> – מה היה קורה אם (ציור).
       <b>פסים על הציר:</b> לבן – מה המערכת סימנה · ריבוע צהוב – עצירת ניתוח · קו צהוב – ההערות שלך · כחול – ציורים. ציור נשמר לרגע ולזמן, ומופיע כשעוצרים שם.</div>
   </div>
 </div>
-<script src="data.js"></script>
-<script src="ronpos.js"></script>
-<script src="intro.js"></script>
-<script src="stops.js"></script>
-<script src="music.js"></script>
-<script src="sim.js"></script>
-<script src="marks.js"></script>
-<script src="fx.js"></script>
-<script src="app.js"></script>
-<script src="plus.js"></script>
+<script src="data.js?v=30"></script>
+<script src="ronpos.js?v=30"></script>
+<script src="intro.js?v=30"></script>
+<script src="stops.js?v=30"></script>
+<script src="music.js?v=30"></script>
+<script src="marks.js?v=30"></script>
+<script src="app.js?v=30"></script>
+<script src="plus.js?v=30"></script>
 </body>
 </html>

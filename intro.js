@@ -21,6 +21,22 @@
     `<div class="co ${sd} ${rw}"><div class="k">${k}</div><div class="v" data-text="${v}"></div>${s ? `<div class="s">${s}</div>` : ''}</div>`).join('');
   const coEls = [...document.querySelectorAll('.co')];
 
+  // ---------- every moment, one tap away ----------
+  $('ifilm').innerHTML = D.games.map((g) => `<section><h2>${g.title}</h2><div>` + D.moments.map((m, i) => (m.game !== g.id ? '' : `<button data-i="${i}"><img src="${m.thumb}" alt="" loading="lazy"><b>${m.clock0 == null ? '' : m.clk || fmt(m.clock0)}</b><span>${m.title}</span></button>`)).join('') + '</div></section>').join('');
+  $('ifilm').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { e.stopPropagation(); skipToEnd(); Intro.start(+b.dataset.i); } });
+  $('ifilm').addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('ifilm').scrollLeft += e.deltaY; e.preventDefault(); } }, {passive: false});
+
+  // ---------- Ron as a hologram: builds from the ground up, then a scan band passes over him now and then ----------
+  const hc = $('iholo'), hx = hc.getContext('2d'), himg = ron.querySelector('img'), tint = document.createElement('canvas'); let tinted = false;
+  function holo(t) {
+    if (!himg.naturalWidth) return; const w = hc.width, h = hc.height;
+    if (!tinted) { tinted = true; tint.width = w; tint.height = h; const c = tint.getContext('2d'); c.drawImage(himg, 0, 0, w, h); c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,150,150,.55)'); g.addColorStop(1, 'rgba(255,24,40,.8)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,.75)'; for (let y = 0; y < h; y += 5) c.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 7) c.fillRect(x, 0, 1, h); }
+    hx.clearRect(0, 0, w, h); if (reduce) return; let y0, y1, a = 1;
+    if (t < 2.4) { const k = clamp((t - .15) / 1.0); y0 = h * (1 - ease(k)); y1 = h; a = t > 1.9 ? clamp((2.4 - t) / .5) : 1; } else { const q = ((t - 5) % 6.5) / 1.9; if (t < 5 || q > 1) return; const y = h * (1.15 - 1.3 * q); y0 = y - 58; y1 = y + 58; }
+    y0 = Math.max(0, y0); y1 = Math.min(h, y1); if (y1 <= y0) return; hx.globalAlpha = a;
+    for (let y = y0; y < y1; y += 9) { const j = t < 2.2 && Math.random() < .12 ? (Math.random() - .5) * 46 : 0; hx.drawImage(tint, 0, y, w, 9, j, y, w, 9); }
+    hx.globalAlpha = a; [y0, y1].forEach((y) => { if (y > 2 && y < h - 2) { hx.fillStyle = '#fff'; hx.fillRect(w * .06, y, w * .88, 2.5); hx.fillStyle = 'rgba(255,50,60,.35)'; hx.fillRect(0, y - 5, w, 12); } }); hx.globalAlpha = 1; }
+
   // ---------- "decode" text effect ----------
   const GLYPH = 'אבגדהוזחטיכלמנסעפצקרשת0123456789#/<>';
   function decode(el, text, redFrom = -1, step = 55) {
@@ -56,7 +72,7 @@
 
   // ---------- timeline ----------
   let t0 = performance.now(), fired = {}, running = false, last = 0, seen = false, resetting = false;
-  const HOLD = 9; // seconds the finished screen stays before the sequence plays again
+  const HOLD = 26; // seconds the finished screen stays before the sequence plays again
   const PRE = reduce ? 0 : 2.3; // coach-logo "presents" sting before the scan starts (timeline runs from -PRE)
   const pres = $('ipres'), pimg = $('ipimg'), bgv = $('ibgv');
   function fly() { // the big centred coach logo flies into its corner slot
@@ -75,17 +91,18 @@
       Object.keys(P).forEach((k) => intro.classList.remove(k)); intro.classList.remove('pre'); resetPres();
       fired = {}; bootIdx = 0; nextIdle = 4.6; log.length = 0; $('ilog').innerHTML = '';
       coEls.forEach((el) => { el.classList.remove('show'); const v = el.querySelector('.v'); clearInterval(v._dc); v.innerHTML = ''; });
-      clearInterval($('iname')._dc); $('iname').innerHTML = '';
+      ['iname', 'ikick'].forEach((k) => { clearInterval($(k)._dc); $(k).innerHTML = ''; });
       t0 = performance.now(); intro.classList.remove('rs'); resetting = false;
     }, 450);
   }
+  let lastTouch = -1e9; ['pointerdown', 'wheel', 'keydown'].forEach((k) => intro.addEventListener(k, () => (lastTouch = performance.now()), {passive: true, capture: true}));
   const T = () => (performance.now() - t0) / 1000 - PRE;
   function fire(t) {
     if (!fired.pre && PRE) { fired.pre = 1; requestAnimationFrame(() => intro.classList.add('pre')); }
     if (!fired.fly && PRE && t >= -0.62) { fired.fly = 1; fly(); }
     for (const [k, at] of Object.entries(P)) if (t >= at && !fired[k]) { fired[k] = 1; intro.classList.add(k); onPhase(k); }
     if (fired.p6 && !seen) { seen = true; intro.classList.add('seen'); }
-    if (!reduce && seen && !resetting && t > P.p6 + HOLD) replay();
+    if (!reduce && seen && !resetting && t > P.p6 + HOLD && performance.now() - Math.max(lastMove, lastTouch) > 12000) replay();
     while (bootIdx < BOOT.length && t >= BOOT[bootIdx][0]) pushLog(BOOT[bootIdx++][1]);
     if (t >= nextIdle) {
       const m = D.moments[idleIdx++ % D.moments.length];
@@ -94,13 +111,14 @@
     }
   }
   function onPhase(k) {
+    if (k === 'p4') decode($('ikick'), 'הניתוח של', -1, 40);
     if (k === 'p4') decode($('iname'), `${D.player.first} ${D.player.last}`, D.player.first.length + 1, 70);
     if (k === 'p5') coEls.forEach((el, i) => setTimeout(() => { el.classList.add('show'); const v = el.querySelector('.v'); decode(v, v.dataset.text, -1, 35); }, reduce ? 0 : i * 150));
   }
   function skipToEnd() {
     if (fired.p6) return;
     t0 = performance.now() - 4500 - PRE * 1000; fired.pre = fired.fly = 1; fire(4.5);
-    document.querySelectorAll('[data-text], #iname').forEach((e) => e._finish && e._finish());
+    document.querySelectorAll('[data-text], #iname, #ikick').forEach((e) => e._finish && e._finish());
     coEls.forEach((el) => el.classList.add('show'));
   }
 
@@ -134,6 +152,15 @@
     g = ctx.createLinearGradient(0, by - 90, 0, by + 90); g.addColorStop(0, 'rgba(255,40,50,0)'); g.addColorStop(0.5, 'rgba(255,40,50,.05)'); g.addColorStop(1, 'rgba(255,40,50,0)');
     ctx.fillStyle = g; ctx.fillRect(0, by - 90, W, 180);
 
+    // a pitch of light on the floor, drawn line by line under his feet
+    const fk = ease((t - .5) / 1.8), fy0 = r.y + r.h * .985; if (fk > 0) {
+      const q = (x, z) => { const k = 1 / (1 + z * .62); return [C.x + x * W * .47 * k, fy0 - (H * .05) + (H * .3) * (k - .62)]; };
+      const ln = (P, o) => { const n = Math.max(2, Math.ceil(P.length * fk)); ctx.strokeStyle = RED(o); ctx.beginPath(); for (let i = 0; i < n; i++) { const [x, y] = q(...P[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); };
+      const seg = (x0, z0, x1, z1) => Array.from({length: 24}, (_, i) => [x0 + (x1 - x0) * i / 23, z0 + (z1 - z0) * i / 23]), arc = (cx, cz, rx, rz, a0 = 0, a1 = Math.PI * 2) => Array.from({length: 60}, (_, i) => { const g = a0 + (a1 - a0) * i / 59; return [cx + Math.cos(g) * rx, cz + Math.sin(g) * rz]; });
+      ctx.save(); ctx.lineWidth = 2; ctx.shadowColor = RED(.9); ctx.shadowBlur = 10;
+      [seg(-1, -.45, 1, -.45), seg(1, -.45, 1, 1.9), seg(1, 1.9, -1, 1.9), seg(-1, 1.9, -1, -.45), seg(0, -.45, 0, 1.9), seg(-1, .05, -.68, .05), seg(-.68, .05, -.68, 1.3), seg(-.68, 1.3, -1, 1.3), seg(1, .05, .68, .05), seg(.68, .05, .68, 1.3), seg(.68, 1.3, 1, 1.3)].forEach((p) => ln(p, .42)); ln(arc(0, .55, .22, .48), .55);
+      const sw = (t * .22) % 1.4 - .2; ctx.strokeStyle = WHITE(.2 * fk); ctx.lineWidth = 1.5; const [ax, ay] = q(-1 + sw * 2, -.45), [bx, bz] = q(-1 + sw * 2, 1.9); if (sw > 0 && sw < 1) { ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, bz); ctx.stroke(); } ctx.restore(); }
+
     // particles
     for (const p of parts) {
       p.y -= p.v * dt; if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
@@ -160,7 +187,7 @@
       ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, R * 1.16, 0, Math.PI * 2); ctx.fill();
     }
     ctx.font = '600 11px ui-monospace,Menlo,monospace'; ctx.fillStyle = WHITE(0.55 * a);
-    [['ID 10', -2.5], ['MID', -0.62], ['HBS', 0.9], ['SCAN', 2.25]].forEach(([s, an0]) => {
+    [['ID 10', -2.5], ['MID', -0.62], ['SCAN', 2.25]].forEach(([s, an0]) => {
       const an = an0 + t * 0.05; ctx.fillText(s, Math.cos(an) * R * 1.27 - 12, Math.sin(an) * R * 1.27 + 4);
     });
     ctx.restore();
@@ -245,7 +272,7 @@
       const k = 1 - Math.pow(0.02, dt); mx += (tx - mx) * k; my += (ty - my) * k;
       intro.style.setProperty('--mx', mx.toFixed(3)); intro.style.setProperty('--my', my.toFixed(3));
     }
-    fire(t); draw(reduce ? 6 : t, reduce ? 0 : dt);
+    fire(t); draw(reduce ? 6 : t, reduce ? 0 : dt); holo(t);
     if (((now / 100) | 0) !== loop._k) { loop._k = (now / 100) | 0; tele(t); }
     requestAnimationFrame(loop);
   }
@@ -261,16 +288,17 @@
       if (!running) { running = true; last = 0; requestAnimationFrame(loop); }
       bgv && bgv.play().catch(() => {});
     },
-    start() {
+    start(i) {
       if (!Intro.open()) return;
-      if (!fired.p6 && !seen) { skipToEnd(); return; }
+      if (i == null && !fired.p6 && !seen) { skipToEnd(); return; }
       intro.classList.add('out');
       setTimeout(() => { intro.hidden = true; running = false; bgv && bgv.pause(); }, 560);
-      Intro.onStart && Intro.onStart();
+      Intro.onStart && Intro.onStart(i);
     },
   };
   $('start').onclick = (e) => { e.stopPropagation(); Intro.start(); };
-  intro.addEventListener('pointerdown', (e) => { if (!e.target.closest('#start')) skipToEnd(); });
+  $('ilearn').onclick = (e) => { e.stopPropagation(); skipToEnd(); intro.classList.add('out'); setTimeout(() => { intro.hidden = true; running = false; bgv && bgv.pause(); }, 560); window.PLUS && PLUS.learn(true); };
+  intro.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) skipToEnd(); });
   if (reduce) skipToEnd();
   window.Intro = Intro;
   Intro.show(false);
