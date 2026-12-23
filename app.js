@@ -2,7 +2,8 @@
   const D = window.RON, POS = window.RONPOS || {}, $ = (id) => document.getElementById(id);
   const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage'), inner = $('inner');
   const KEY = 'ron_analysis_v1';
-  let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) {} // {momentId: {notes:[{t,text}], draws:[{t, shapes:[...]}]}}
+  let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) {}
+  if (store.ver !== 35) { store.ver = 35; store.ring = store.near = 1; } // {momentId: {notes:[{t,text}], draws:[{t, shapes:[...]}]}}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (_) {} };
   const S = (id) => (store[id] ||= {notes: [], draws: []});
   if (store.r_m9 && !store.v2) { ['notes', 'draws'].forEach((k) => (store.r_m9[k] || []).forEach((n) => (n.t += 9.7))); store.v2 = 1; save(); }  // that clip now starts 9.7 seconds earlier
@@ -55,6 +56,8 @@
 
   // ---------- video source: if the server can't seek (no HTTP Range), load the clip into memory so skipping works ----------
   const blobs = {};
+  let ready = false, frameT = null, spotR = null;
+  ['loadeddata', 'playing', 'seeked'].forEach((e) => vid.addEventListener(e, () => { const s = vid.currentSrc; setTimeout(() => { if (!ready && vid.readyState > 1 && s === vid.currentSrc) { ready = true; redraw(); } }, vid.requestVideoFrameCallback ? 150 : 0); }));
   function ensureSeekable(m) {
     if (!location.protocol.startsWith('http') || blobs[m.id]) return;
     if (vid.seekable.length && vid.seekable.end(0) > 1) return;
@@ -62,7 +65,7 @@
       blobs[m.id] = URL.createObjectURL(b);
       if (D.moments[cur].id !== m.id) return;
       const t = vid.currentTime, playing = !vid.paused, rate = vid.playbackRate;
-      vid.src = blobs[m.id];
+      fresh(); vid.src = blobs[m.id];
       vid.addEventListener('loadedmetadata', () => { vid.playbackRate = rate; vid.currentTime = t; if (playing) vid.play(); }, {once: true});
     });
   }
@@ -80,8 +83,8 @@
     $('cnt').textContent = `${cur + 1}/${D.moments.length}`;
     const rate = vid.playbackRate;
     vid.pause();
-    vid.src = blobs[m.id] || m.src; vid.playbackRate = rate; vid.defaultPlaybackRate = rate;
-    setFollow(false, true); hand = false; resetZoom();
+    fresh(); vid.src = blobs[m.id] || m.src; vid.playbackRate = rate; vid.defaultPlaybackRate = rate;
+    setFollow(false, true); hand = false; if (nearOn()) nearStep(0); else resetZoom();
     $('genbox').hidden = !g.general;
     if (g.general) { $('genh').textContent = `הערות כלליות · ${g.title}`; $('gen').innerHTML = g.general.map((x) => `<li>${x}</li>`).join(''); }
     $('coach').textContent = m.coach || 'אין הערה נוספת לקטע הזה – אפשר לכתוב למטה.';
@@ -191,7 +194,7 @@
     $('clock').textContent = m.clock0 == null ? fmt(t) : fmt(m.clock0 + t);
     let now = -1; m.system.forEach((s, k) => { if (t >= s.t - 0.2) now = k; });
     document.querySelectorAll('#sys .row').forEach((r) => r.classList.toggle('now', +r.dataset.k === now));
-    if (follow) followStep(t); else if (nearOn()) nearStep(t);
+    if (follow) { if (ready) followStep(NOW()); } else if (nearOn()) nearStep(ready ? NOW() : 0);
     if (spotOn || spotA > 0.001 || ringOn || opp) redraw();
     $('normal').classList.toggle('dirty', isDirty());
     requestAnimationFrame(tick);
@@ -237,7 +240,7 @@
     while (lo < hi) { const mid = (lo + hi) >> 1; if (a[mid][0] < t) lo = mid + 1; else hi = mid; }
     const b = a[lo], p = a[Math.max(0, lo - 1)];
     const best = Math.abs(p[0] - t) < Math.abs(b[0] - t) ? p : b;
-    if (Math.abs(best[0] - t) > 0.2) return null;
+    if (Math.abs(best[0] - t) > ((vid.duration || 0) - t < .25 ? .3 : .08)) return null;
     if (b !== p && b[0] - p[0] < 0.2 && p[0] <= t && t <= b[0]) { const k = (t - p[0]) / (b[0] - p[0]); return [p[1] + (b[1] - p[1]) * k, p[2] + (b[2] - p[2]) * k, p[3] + (b[3] - p[3]) * k]; }
     return [best[1], best[2], best[3]];
   }
@@ -304,10 +307,19 @@
   cv.addEventListener('pointermove', (e) => { if (!live) return; const p = toN(e); if (live.k === 'pen') live.pts.push(p); else live.pts[1] = p; redraw(); });
   cv.addEventListener('pointerup', () => { if (!live) return; const d = Math.hypot(live.pts[0].x - live.pts.at(-1).x, live.pts[0].y - live.pts.at(-1).y); if (d > 0.004) { frameNow().shapes.push(live); save(); drawEvents(); } live = null; redraw(); });
 
-  let spotR = null;
+  // spotlight and marks may only sit on a picture that is really on the screen: not on the last frame of the clip before, not on the target of a jump
+  if (vid.requestVideoFrameCallback) { const f = (n, m) => { frameT = m.mediaTime; ready = true; vid.requestVideoFrameCallback(f); }; vid.requestVideoFrameCallback(f); }
+  let late = 0; // after a jump the new picture arrives a moment later: stay on the picture that is shown (at most 0.15 s)
+  function NOW() {
+    const t = vid.currentTime || 0; if (frameT == null) return t;
+    if (Math.abs(frameT - t) < .12) { late = 0; return vid.paused && !vid.seeking ? t : frameT; }
+    const n = performance.now(); if (vid.seeking || !late) late = n;
+    return n - late < 150 ? frameT : t;
+  }
+  function fresh() { ready = false; frameT = spotR = null; spotA = 0; }
   // a light ring that travels with a player (Ron, and in the analysis also the player he marks)
   const at = (a, t) => { if (!a) return null; let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m][0] < t) lo = m + 1; else hi = m; } const b = a[lo], p = a[Math.max(0, lo - 1)]; if (Math.min(Math.abs(b[0] - t), Math.abs(p[0] - t)) > .15) return null; const k = b === p || b[0] - p[0] > .3 ? 0 : Math.max(0, Math.min(1, (t - p[0]) / (b[0] - p[0]))); return [1, 2, 3].map((i) => p[i] + (b[i] - p[i]) * k); };
-  function rings(b) { const t = vid.currentTime || 0, now = performance.now(), r = ringOn && ronAt(t), o = opp && at(opp, t); if (!r && !o) return; const d = window.devicePixelRatio || 1; ctx.save(); ctx.setTransform(d * b.w / 1920, 0, 0, d * b.h / 1080, d * b.x, d * b.y); if (o) MARKS.follow(ctx, o, 'opp', .95, now, true); if (r) MARKS.follow(ctx, [r[0] * 100, (r[1] + r[2] / 2) * 100, r[2] * 100], 'ball', .95, now); ctx.restore(); }
+  function rings(b) { const t = NOW(), now = performance.now(), r = ringOn && ready && ronAt(t), o = opp && ready && at(opp, t); if (!r && !o) return; const d = window.devicePixelRatio || 1; ctx.save(); ctx.setTransform(d * b.w / 1920, 0, 0, d * b.h / 1080, d * b.x, d * b.y); if (o) MARKS.follow(ctx, o, 'opp', .95, now, true); if (r) MARKS.follow(ctx, [r[0] * 100, (r[1] + r[2] / 2) * 100, r[2] * 100], 'ball', .95, now); ctx.restore(); }
   $('ring').onclick = () => setRing(!ringOn);
   function setRing(on) { ringOn = on; store.ring = on ? 1 : 0; save(); $('ring').classList.toggle('on', on); toast(on ? 'סימון על רון' : 'בלי סימון'); redraw(); }
   $('ring').classList.toggle('on', ringOn);
@@ -318,7 +330,7 @@
     const b = vbox(), P = (p) => [b.x + p.x * b.w, b.y + p.y * b.h], lw = Math.max(3, b.w / 260);
     const shapes = visible().flatMap((g) => g.shapes).concat(live ? [live] : []);
     // spotlight: darken everything except holes (Ron, and any drawn spotlight areas)
-    const r = spotOn ? ronAt(vid.currentTime || 0) : null;
+    const r = spotOn && ready ? ronAt(NOW()) : null;
     spotA += ((r ? 1 : 0) - spotA) * 0.18;
     if (r) spotR = r;
     const holes = shapes.filter((s) => s.k === 'spot').map((s) => { const [a, z] = [P(s.pts[0]), P(s.pts.at(-1))]; const rx = Math.max(8, Math.abs(z[0] - a[0])); return [a[0], a[1], rx, Math.max(rx * 0.45, Math.abs(z[1] - a[1])), 1]; });
@@ -333,6 +345,7 @@
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
       ctx.restore();
+      if (r) { const [x, y, rx, ry] = holes.at(-1), z = Math.max(1, zoom); ctx.save(); ctx.strokeStyle = 'rgba(255,214,51,.95)'; ctx.lineWidth = Math.max(2, b.w / 480); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 5; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
       for (const [x, y, rx, ry, a] of holes) { ctx.strokeStyle = `rgba(255,255,255,${0.35 * a})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y, rx * 0.86, ry * 0.86, 0, 0, Math.PI * 2); ctx.stroke(); }
     }
     if (vid.videoWidth) rings(b);
